@@ -1,0 +1,169 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0b0e14">
+    <title>平台與雲端同步設定 · FinPulse Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'Noto Sans TC', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
+                    colors: {
+                        terminal: {
+                            bg: '#0b0e14', card: '#131722', border: '#2a2e39', hover: '#1e222d',
+                            accent: '#2962ff', up: '#089981', down: '#f23645', warn: '#f59e0b',
+                            text: '#d1d4dc', muted: '#787b86'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <link rel="stylesheet" href="../css/common.css">
+</head>
+<body class="min-h-screen flex flex-col pb-24 md:pb-8">
+    <div id="shared-header"></div>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 pt-5 space-y-6">
+        <div id="shared-kpis"></div>
+
+        <!-- Google Drive 雲端硬碟直接讀寫同步專區 -->
+        <section class="bg-terminal-card border border-blue-500/40 rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-terminal-border">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                        <span>☁️ Google Drive 雲端硬碟直接讀寫同步</span>
+                        <span class="text-[11px] px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30">跨裝置無縫接軌</span>
+                    </h2>
+                    <p class="text-xs text-terminal-muted mt-0.5">直接讀寫你 Google 雲端硬碟中的 <code class="text-blue-400">FinPulse_Pro_Cloud_Sync.json</code>，僅要求最小授權 (<code class="text-emerald-400">drive.file</code>)，不存取其他私人檔案</p>
+                </div>
+                <div id="page-cloud-sync-badge" class="text-xs font-mono text-amber-400"></div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+                <div class="lg:col-span-6 space-y-1.5">
+                    <label class="block text-xs text-terminal-muted">Google OAuth 2.0 Client ID（於 Google Cloud Console 免費建立）</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="page-gdrive-client-id" placeholder="貼上 xxxx.apps.googleusercontent.com" class="flex-1 bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-blue-500">
+                        <button type="button" onclick="savePageGDriveClientId()" class="px-4 py-2 rounded-xl bg-terminal-hover hover:bg-blue-600 border border-terminal-border text-xs font-semibold text-white transition shrink-0">
+                            儲存設定
+                        </button>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-6 grid grid-cols-2 gap-3">
+                    <button type="button" onclick="uploadToGoogleDrive()" class="py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs sm:text-sm shadow-lg shadow-blue-900/30 transition">
+                        ☁️⬆ 上傳至 Google Drive
+                    </button>
+                    <button type="button" onclick="downloadFromGoogleDrive()" class="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm shadow-lg shadow-emerald-900/30 transition">
+                        ☁️⬇ 從 Google Drive 讀取
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- 新增戶口與平台手續費規則表單 -->
+            <div class="lg:col-span-5 bg-terminal-card border border-terminal-border rounded-2xl p-4 sm:p-5">
+                <h2 class="text-base sm:text-lg font-bold text-white mb-1">🏦 新增銀行 / 投資 App 與預設手續費</h2>
+                <p class="text-xs text-terminal-muted mb-4">不同股票 App 的手續費不同，可在此設定該平台的預設固定費或費率%，試算與買入時會自動套用。</p>
+
+                <form id="account-form" onsubmit="handleAddAccount(event)" class="space-y-3.5">
+                    <div class="grid grid-cols-2 gap-2 p-1 bg-terminal-bg rounded-xl border border-terminal-border">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="acc-category" value="bank" checked class="peer hidden">
+                            <div class="py-2 text-center text-xs sm:text-sm font-semibold rounded-lg text-terminal-muted peer-checked:bg-blue-600 peer-checked:text-white transition">
+                                🏦 銀行 (Bank)
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="acc-category" value="broker" class="peer hidden">
+                            <div class="py-2 text-center text-xs sm:text-sm font-semibold rounded-lg text-terminal-muted peer-checked:bg-purple-600 peer-checked:text-white transition">
+                                📱 投資平台 App (如富達/IB)
+                            </div>
+                        </label>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-terminal-muted mb-1">機構 / App 名稱 <span class="text-blue-400">*</span></label>
+                        <input type="text" id="acc-institution" required placeholder="例如：匯豐銀行 HSBC、富達 Fidelity、IB 盈透" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-terminal-muted mb-1">細項戶口名稱 <span class="text-blue-400">*</span></label>
+                        <input type="text" id="acc-subname" required placeholder="例如：港元儲蓄戶口、澳元戶口、美債投資戶口" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs text-terminal-muted mb-1">戶口主幣別</label>
+                            <div class="flex gap-1.5">
+                                <select id="acc-currency" class="flex-1 bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500"></select>
+                                <button type="button" onclick="toggleFxModal(true)" title="新增自訂幣別" class="px-2.5 py-2 rounded-xl bg-terminal-hover hover:bg-blue-600 border border-terminal-border text-xs font-bold text-blue-300 hover:text-white transition">+</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-terminal-muted mb-1">初始餘額</label>
+                            <input type="number" step="0.01" id="acc-balance" value="0" required class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-white focus:border-blue-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div class="bg-terminal-bg border border-purple-500/30 rounded-xl p-3 space-y-2">
+                        <div class="text-xs font-semibold text-purple-300">⚙️ 該平台預設交易/認購手續費規則 (選填)</div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] text-terminal-muted mb-1">固定/最低收費 (原幣)</label>
+                                <input type="number" step="0.01" min="0" id="acc-fee-flat" value="0" placeholder="例如 15" class="w-full bg-terminal-card border border-terminal-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-amber-400 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-terminal-muted mb-1">或按金額費率 (%)</label>
+                                <input type="number" step="0.001" min="0" id="acc-fee-pct" value="0" placeholder="例如 0.05" class="w-full bg-terminal-card border border-terminal-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-amber-400 focus:outline-none">
+                            </div>
+                        </div>
+                        <p class="text-[10px] text-terminal-muted">計算邏輯：取「固定/最低收費」與「本金 × 費率%」兩者較高值作為預設參考。</p>
+                    </div>
+
+                    <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm shadow-lg transition">
+                        + 新增戶口與手續費設定
+                    </button>
+                </form>
+            </div>
+
+            <!-- 已建立的戶口清單 + 備份管理 -->
+            <div class="lg:col-span-7 space-y-4">
+                <div class="bg-terminal-card border border-terminal-border rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-base font-bold text-white">📑 已建立的銀行與投資平台清單</h3>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="exportBackupJSON()" class="text-xs px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/30 transition">
+                                ⬇ 匯出本機 JSON
+                            </button>
+                            <label class="cursor-pointer text-xs px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 transition">
+                                ⬆ 匯入本機 JSON
+                                <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden">
+                            </label>
+                            <button onclick="resetToDemoData()" class="text-xs px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition">
+                                重置範例
+                            </button>
+                        </div>
+                    </div>
+                    <div id="accounts-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="shared-mobile-nav"></div>
+
+    <script src="../js/app.js"></script>
+  <script src="../js/accounts.js"></script>
+</body>
+</html>
+

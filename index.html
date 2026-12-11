@@ -1,0 +1,100 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="FinPulse Pro">
+    <meta name="theme-color" content="#0b0e14">
+    <title>資金定位與看盤總覽 · FinPulse Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'Noto Sans TC', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
+                    colors: {
+                        terminal: {
+                            bg: '#0b0e14', card: '#131722', border: '#2a2e39', hover: '#1e222d',
+                            accent: '#2962ff', up: '#089981', down: '#f23645', warn: '#f59e0b',
+                            text: '#d1d4dc', muted: '#787b86'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <link rel="stylesheet" href="css/common.css">
+</head>
+<body class="min-h-screen flex flex-col pb-24 md:pb-8">
+    <!-- 共用頂部導航列 -->
+    <div id="shared-header"></div>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 pt-5 space-y-6">
+        <!-- 共用 4 大 KPI 卡片 -->
+        <div id="shared-kpis"></div>
+
+        <!-- 區塊 1：三層資金定位樹 (銀行/平台 App -> 細項戶口 -> 各幣別餘額與持倉) -->
+        <section class="bg-terminal-card border border-terminal-border rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-terminal-border">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                        <span>🧭 跨平台與多幣別資金定位樹</span>
+                        <span class="text-xs px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">一眼看清每筆錢在哪個 App</span>
+                    </h2>
+                    <p class="text-xs text-terminal-muted mt-0.5">按「銀行 / 股票 App → 細項戶口 → 幣別」分層展示現金結餘與在途持倉</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <select id="tree-currency-filter" onchange="renderLocationTree()" class="bg-terminal-bg border border-terminal-border rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none"></select>
+                </div>
+            </div>
+
+            <div id="location-tree-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- 區塊 2：股市級現金流走勢圖 -->
+        <section class="bg-terminal-card border border-terminal-border rounded-2xl p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-terminal-border">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-terminal-up"></span>
+                        <h2 class="text-base sm:text-lg font-bold text-white">CASHFLOW TERMINAL · 現金流與資金淨值看盤</h2>
+                    </div>
+                    <p class="text-xs text-terminal-muted mt-0.5">切換單一原幣（如只看 USD 或 HKD）可排除匯率波動干擾，純看真實收支動能</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="chart-currency-scope" onchange="renderCashflowChart()" class="bg-terminal-bg border border-terminal-border rounded-lg px-2.5 py-1 text-xs font-mono text-amber-400 focus:outline-none"></select>
+
+                    <div class="bg-terminal-bg p-1 rounded-lg border border-terminal-border flex text-xs">
+                        <button onclick="setChartMode('cumulative')" id="chart-mode-cumulative" class="chart-mode-btn px-2.5 py-0.5 rounded bg-terminal-hover text-white font-medium">累計淨值線</button>
+                        <button onclick="setChartMode('bar')" id="chart-mode-bar" class="chart-mode-btn px-2.5 py-0.5 rounded text-terminal-muted hover:text-white">每日收支柱</button>
+                    </div>
+
+                    <div class="bg-terminal-bg p-1 rounded-lg border border-terminal-border flex text-xs font-mono">
+                        <button onclick="setChartRange('7D')" id="range-7D" class="range-btn px-2 py-0.5 rounded text-terminal-muted hover:text-white">7D</button>
+                        <button onclick="setChartRange('30D')" id="range-30D" class="range-btn px-2 py-0.5 rounded text-terminal-muted hover:text-white">30D</button>
+                        <button onclick="setChartRange('ALL')" id="range-ALL" class="range-btn px-2 py-0.5 rounded bg-blue-600 text-white font-bold">ALL</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="relative w-full h-64 sm:h-80">
+                <canvas id="cashflowChart"></canvas>
+            </div>
+        </section>
+    </main>
+
+    <!-- 共用手機底部導航 -->
+    <div id="shared-mobile-nav"></div>
+
+    <script src="js/app.js"></script>
+  <script src="js/index.js"></script>
+</body>
+</html>

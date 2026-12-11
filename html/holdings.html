@@ -1,0 +1,221 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0b0e14">
+    <title>國債 / 定存 / 期貨持倉 · FinPulse Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'Noto Sans TC', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
+                    colors: {
+                        terminal: {
+                            bg: '#0b0e14', card: '#131722', border: '#2a2e39', hover: '#1e222d',
+                            accent: '#2962ff', up: '#089981', down: '#f23645', warn: '#f59e0b',
+                            text: '#d1d4dc', muted: '#787b86'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <link rel="stylesheet" href="../css/common.css">
+</head>
+<body class="min-h-screen flex flex-col pb-24 md:pb-8">
+    <div id="shared-header"></div>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 pt-5 space-y-6">
+        <div id="shared-kpis"></div>
+
+        <!-- 登記已購入持倉表單 -->
+        <section class="bg-terminal-card border border-terminal-border rounded-2xl p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-terminal-border">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white">🏛️ 登記已購入持倉（國債 / 定存 / 期貨 / IPO）</h2>
+                    <p class="text-xs text-terminal-muted mt-0.5">選擇投資平台 App 後會自動帶入該平台幣別與預設手續費，息率與孳息率支援最高 7 位小數</p>
+                </div>
+            </div>
+
+            <form id="holding-form" onsubmit="handleAddHolding(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">歸屬投資平台 App <span class="text-blue-400">*</span></label>
+                    <select id="hd-account" onchange="applyAccountFeeDefaultToHolding()" required class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"></select>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">商品類型</label>
+                    <select id="hd-type" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
+                        <option value="treasury">🇺🇸 國債 / 政府債券 (Treasury)</option>
+                        <option value="deposit">🏦 定期存款 (Time Deposit)</option>
+                        <option value="futures">📊 期貨合約 / 票據 (Futures)</option>
+                        <option value="ipo">🚀 IPO 認購 / 新股配售</option>
+                    </select>
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="block text-xs text-terminal-muted mb-1">標的名稱 / 代號 <span class="text-blue-400">*</span></label>
+                    <input type="text" id="hd-name" required placeholder="例如：US Treasury 2Y 或 富達美元3個月定存" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">面值 / 到期領回本金 (<span id="hd-curr-1" class="font-mono text-blue-400">USD</span>)</label>
+                    <input type="number" step="0.01" id="hd-principal" oninput="autoCalcHoldingActualCost()" required placeholder="10000" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-white focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">購入報價 (例如 98.50)</label>
+                    <input type="number" step="0.0001" id="hd-purchase-price" value="100" oninput="autoCalcHoldingActualCost()" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-white focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">App 交易手續費 (<span id="hd-fee-curr-label" class="font-mono text-amber-400">USD</span>)</label>
+                    <input type="number" step="0.01" id="hd-broker-fee" value="0" oninput="autoCalcHoldingActualCost()" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-amber-400 focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">實際購入總成本 (含手續費/應計息) <span class="text-amber-400">*</span></label>
+                    <input type="number" step="0.01" id="hd-actual-cost" required placeholder="9865.50" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono font-bold text-white focus:outline-none focus:border-blue-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs text-terminal-muted mb-1">息率 Coupon % (最多7位)</label>
+                        <input type="number" step="0.0000001" id="hd-coupon" required placeholder="4.2512345" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-2.5 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-terminal-muted mb-1">孳息率 YTM % (最多7位)</label>
+                        <input type="number" step="0.0000001" id="hd-yield" required placeholder="4.6512345" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-2.5 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">開始日 (起息日)</label>
+                    <input type="date" id="hd-start-date" required class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-white focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">到期日 (Maturity Date) <span class="text-amber-400">*</span></label>
+                    <input type="date" id="hd-maturity-date" required class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-white focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div class="flex flex-col justify-between">
+                    <label class="block text-xs text-terminal-muted mb-1">派息日備註</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="hd-payout-note" placeholder="如: 05-15 / 11-15" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
+                        <button type="submit" class="shrink-0 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-lg transition">+ 儲存</button>
+                    </div>
+                </div>
+            </form>
+        </section>
+
+        <!-- 平台篩選與持倉卡片 -->
+        <section class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h3 class="text-base font-bold text-white">📊 持倉部位總覽（按投資平台分類）</h3>
+                <div id="platform-filter-pills" class="flex flex-wrap gap-2"></div>
+            </div>
+            <div id="holdings-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+    </main>
+
+    <!-- 編輯 / 補齊持倉資料彈窗 -->
+    <div id="edit-holding-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-terminal-card border border-terminal-border rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-terminal-border">
+                <div>
+                    <h3 class="text-base font-bold text-white">✏️ 編輯 / 補齊持倉資料</h3>
+                    <p class="text-xs text-terminal-muted mt-0.5">可隨時修改任何數值、補填 CSV 匯入時留空的欄位，利率與孳息率支援最高 7 位小數</p>
+                </div>
+                <button type="button" onclick="closeEditHoldingModal()" class="text-terminal-muted hover:text-white p-1">✕</button>
+            </div>
+
+            <form id="edit-holding-form" onsubmit="handleSaveEditHolding(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <input type="hidden" id="edit-hd-id">
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">歸屬銀行 / 投資平台戶口</label>
+                    <select id="edit-hd-account" required class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"></select>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">商品類型</label>
+                    <select id="edit-hd-type" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
+                        <option value="treasury">🇺🇸 國債 / 政府債券 (Treasury)</option>
+                        <option value="deposit">🏦 定期存款 (Time Deposit)</option>
+                        <option value="futures">📊 期貨合約 / 票據 (Futures)</option>
+                        <option value="ipo">🚀 IPO 認購 / 新股配售</option>
+                    </select>
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="block text-xs text-terminal-muted mb-1">標的名稱 / 代號</label>
+                    <input type="text" id="edit-hd-name" required class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">面值 / 到期領回本金</label>
+                    <input type="number" step="0.01" id="edit-hd-principal" required class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-white focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">購入報價 (可留空)</label>
+                    <input type="number" step="0.0001" id="edit-hd-purchase-price" placeholder="未填" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-white focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">平台手續費</label>
+                    <input type="number" step="0.01" id="edit-hd-broker-fee" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-amber-400 focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">實際購入總成本</label>
+                    <input type="number" step="0.01" id="edit-hd-actual-cost" required class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono font-bold text-white focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">息率 / 年利率 % (最多 7 位小數)</label>
+                    <input type="number" step="0.0000001" id="edit-hd-coupon" required class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-white focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">孳息率 YTM % (最多 7 位小數，可留空)</label>
+                    <input type="number" step="0.0000001" id="edit-hd-yield" placeholder="未填" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-emerald-400 focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">開始日 (起息日)</label>
+                    <input type="date" id="edit-hd-start-date" required class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-white focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-terminal-muted mb-1">到期日 (Maturity Date)</label>
+                    <input type="date" id="edit-hd-maturity-date" required class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-white focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="block text-xs text-terminal-muted mb-1">派息日 / 補充備註</label>
+                    <input type="text" id="edit-hd-payout-note" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div class="sm:col-span-2 flex justify-end gap-2 pt-2 border-t border-terminal-border">
+                    <button type="button" onclick="closeEditHoldingModal()" class="px-4 py-2 rounded-xl bg-terminal-bg hover:bg-terminal-hover border border-terminal-border text-xs text-terminal-muted">取消</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold shadow transition">💾 儲存修改</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="shared-mobile-nav"></div>
+
+    <script src="../js/app.js"></script>
+  <script src="../js/holdings.js"></script>
+</body>
+</html>
+

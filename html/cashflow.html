@@ -1,0 +1,196 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0b0e14">
+    <title>現金流與換匯 · FinPulse Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'Noto Sans TC', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
+                    colors: {
+                        terminal: {
+                            bg: '#0b0e14', card: '#131722', border: '#2a2e39', hover: '#1e222d',
+                            accent: '#2962ff', up: '#089981', down: '#f23645', warn: '#f59e0b',
+                            text: '#d1d4dc', muted: '#787b86'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <link rel="stylesheet" href="../css/common.css">
+</head>
+<body class="min-h-screen flex flex-col pb-24 md:pb-8">
+    <div id="shared-header"></div>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 pt-5 space-y-6">
+        <div id="shared-kpis"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- 左側：記帳 / 換匯雙模式面板 -->
+            <div class="lg:col-span-5 bg-terminal-card border border-terminal-border rounded-2xl p-4 sm:p-5 space-y-4">
+                <div class="grid grid-cols-2 gap-1.5 p-1 bg-terminal-bg rounded-xl border border-terminal-border">
+                    <button type="button" onclick="setEntrySubMode('standard')" id="submode-standard-btn" class="py-2 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white transition">
+                        ⚡ 一般入帳 / 支帳
+                    </button>
+                    <button type="button" onclick="setEntrySubMode('fx')" id="submode-fx-btn" class="py-2 rounded-lg text-xs sm:text-sm font-bold text-terminal-muted hover:text-white transition">
+                        💱 換匯 / 跨戶口轉帳
+                    </button>
+                </div>
+
+                <!-- 表單 A：一般入帳 / 支帳 -->
+                <form id="cashflow-form" onsubmit="handleAddCashflow(event)" class="space-y-3.5">
+                    <div class="grid grid-cols-2 gap-2 p-1 bg-terminal-bg rounded-xl border border-terminal-border">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="cf-type" value="expense" checked class="peer hidden" onchange="updateCategoryOptions()">
+                            <div class="py-1.5 text-center text-xs sm:text-sm font-semibold rounded-lg text-terminal-muted peer-checked:bg-terminal-down peer-checked:text-white transition">
+                                - 支帳 / 花費
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="cf-type" value="income" class="peer hidden" onchange="updateCategoryOptions()">
+                            <div class="py-1.5 text-center text-xs sm:text-sm font-semibold rounded-lg text-terminal-muted peer-checked:bg-terminal-up peer-checked:text-white transition">
+                                + 入帳 / 收益
+                            </div>
+                        </label>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-terminal-muted mb-1">所屬銀行 / 平台戶口 (自動帶入該戶口幣別)</label>
+                        <select id="cf-account" onchange="syncCashflowAccountCurrency()" required class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"></select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs text-terminal-muted mb-1">分類項目</label>
+                            <select id="cf-category" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-terminal-muted mb-1">日期</label>
+                            <input type="date" id="cf-date" required class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="col-span-2">
+                            <label class="block text-xs text-terminal-muted mb-1">交易金額 (<span id="cf-currency-label" class="text-blue-400 font-mono">HKD</span>)</label>
+                            <input type="number" step="0.01" min="0.01" id="cf-amount" required placeholder="0.00" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-base font-mono font-bold text-white focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-terminal-muted mb-1">附加手續費</label>
+                            <input type="number" step="0.01" min="0" id="cf-fee" value="0" placeholder="0" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-amber-400 focus:outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-terminal-muted mb-1">備註說明</label>
+                        <input type="text" id="cf-note" placeholder="例如：午餐、富達美債派息、薪金..." class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+
+                    <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm shadow-lg shadow-blue-900/30 transition">
+                        確認寫入現金流紀錄
+                    </button>
+                </form>
+
+                <!-- 表單 B：換匯 / 跨幣別轉帳 -->
+                <form id="fx-transfer-form" onsubmit="handleAddFxTransfer(event)" class="hidden space-y-3.5">
+                    <div class="bg-blue-500/10 border border-blue-500/25 rounded-xl p-2.5 text-[11px] text-blue-300">
+                        💡 換匯與內部轉帳會精準加減兩邊戶口原幣餘額，但<strong>不會</strong>灌水進日常收入/支出圖表；被收的手續費則會獨立計入摩擦成本。
+                    </div>
+
+                    <div class="bg-terminal-bg border border-terminal-border rounded-xl p-3 space-y-2">
+                        <div class="text-xs font-semibold text-rose-400">1. 轉出端 (賣出原幣)</div>
+                        <select id="fx-from-account" onchange="onFxAccountChange('from')" required class="w-full bg-terminal-card border border-terminal-border rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none"></select>
+                        <div class="flex items-center gap-2">
+                            <span id="fx-from-curr" class="font-mono text-xs font-bold px-2.5 py-2 rounded-lg bg-terminal-card border border-terminal-border text-rose-400">HKD</span>
+                            <input type="number" step="0.01" min="0.01" id="fx-from-amount" oninput="autoCalcFxInflow()" required placeholder="轉出金額" class="flex-1 bg-terminal-card border border-terminal-border rounded-lg px-3 py-1.5 text-sm font-mono font-bold text-white focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div class="bg-terminal-bg border border-terminal-border rounded-xl p-3 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-emerald-400">2. 轉入端 (買入目標幣)</span>
+                            <span id="fx-implied-rate" class="text-[11px] font-mono text-terminal-muted">成交匯率: --</span>
+                        </div>
+                        <select id="fx-to-account" onchange="onFxAccountChange('to')" required class="w-full bg-terminal-card border border-terminal-border rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none"></select>
+                        <div class="flex items-center gap-2">
+                            <span id="fx-to-curr" class="font-mono text-xs font-bold px-2.5 py-2 rounded-lg bg-terminal-card border border-terminal-border text-emerald-400">USD</span>
+                            <input type="number" step="0.01" min="0.01" id="fx-to-amount" oninput="updateImpliedFxLabel()" required placeholder="實際入帳金額" class="flex-1 bg-terminal-card border border-terminal-border rounded-lg px-3 py-1.5 text-sm font-mono font-bold text-white focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div class="bg-terminal-bg border border-amber-500/30 rounded-xl p-3 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-amber-400">3. 換匯 / 轉帳手續費 (獨立追蹤)</span>
+                            <span class="text-[10px] text-terminal-muted">可選不同幣別</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <input type="number" step="0.01" min="0" id="fx-fee-amount" value="0" placeholder="手續費" class="col-span-2 bg-terminal-card border border-terminal-border rounded-lg px-2.5 py-1.5 text-sm font-mono text-amber-400 focus:outline-none">
+                            <select id="fx-fee-curr" class="bg-terminal-card border border-terminal-border rounded-lg px-2 py-1.5 text-xs font-mono text-white focus:outline-none"></select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-terminal-muted mb-1">手續費從哪個戶口扣除？</label>
+                            <select id="fx-fee-account" class="w-full bg-terminal-card border border-terminal-border rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none"></select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="date" id="fx-date" required class="bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none">
+                        <input type="text" id="fx-note" placeholder="備註 (如: 匯豐換美金電匯富達)" class="bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none">
+                    </div>
+
+                    <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-lg shadow-emerald-900/30 transition">
+                        確認執行換匯 / 跨戶口轉帳
+                    </button>
+                </form>
+            </div>
+
+            <!-- 右側：交易與換匯明細流水帳 -->
+            <div class="lg:col-span-7 bg-terminal-card border border-terminal-border rounded-2xl p-4 sm:p-5 flex flex-col">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <h3 class="text-base font-bold text-white">📋 收支與換匯明細流水帳</h3>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="filter-cf-type" onchange="renderCashflows()" class="bg-terminal-bg border border-terminal-border rounded-lg px-2.5 py-1.5 text-xs text-white">
+                            <option value="ALL">全部類型</option>
+                            <option value="income">僅看入帳</option>
+                            <option value="expense">僅看支帳</option>
+                            <option value="transfer">僅看換匯轉帳</option>
+                        </select>
+                        <select id="filter-cf-account" onchange="renderCashflows()" class="bg-terminal-bg border border-terminal-border rounded-lg px-2.5 py-1.5 text-xs text-white">
+                            <option value="ALL">全部銀行與平台戶口</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto flex-1">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-terminal-border text-xs text-terminal-muted">
+                                <th class="py-2.5 px-2.5">日期 / 類型</th>
+                                <th class="py-2.5 px-2.5">資金流向戶口</th>
+                                <th class="py-2.5 px-2.5">備註與手續費</th>
+                                <th class="py-2.5 px-2.5 text-right">原幣金額</th>
+                                <th class="py-2.5 px-2 text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cashflow-table-body" class="divide-y divide-terminal-border/60 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="shared-mobile-nav"></div>
+
+    <script src="../js/app.js"></script>
+  <script src="../js/cashflow.js"></script>
+</body>
+</html>

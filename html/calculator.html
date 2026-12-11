@@ -1,0 +1,184 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0b0e14">
+    <title>三情境收益試算機 · FinPulse Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'Noto Sans TC', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
+                    colors: {
+                        terminal: {
+                            bg: '#0b0e14', card: '#131722', border: '#2a2e39', hover: '#1e222d',
+                            accent: '#2962ff', up: '#089981', down: '#f23645', warn: '#f59e0b',
+                            text: '#d1d4dc', muted: '#787b86'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <link rel="stylesheet" href="../css/common.css">
+</head>
+<body class="min-h-screen flex flex-col pb-24 md:pb-8">
+    <div id="shared-header"></div>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 pt-5 space-y-6">
+        <div id="shared-kpis"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- 左側：計算機主體 -->
+            <div class="lg:col-span-7 bg-terminal-card border border-terminal-border rounded-2xl p-4 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-terminal-border">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                            <span>🧮 事前三情境收益試算機</span>
+                            <span class="text-[11px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">純本機演算 · 0 雲端讀寫</span>
+                        </h2>
+                        <p class="text-xs text-terminal-muted mt-0.5">選擇擬下單的股票 App 後自動帶入該平台手續費規則，計算最低/中價值/最高實收淨息</p>
+                    </div>
+                    <div class="flex items-center gap-1 bg-terminal-bg p-1 rounded-lg border border-terminal-border text-xs font-mono">
+                        <button type="button" onclick="setDayCountBasis(365)" id="basis-365" class="px-2.5 py-1 rounded bg-blue-600 text-white font-bold">365天制</button>
+                        <button type="button" onclick="setDayCountBasis(360)" id="basis-360" class="px-2.5 py-1 rounded text-terminal-muted hover:text-white">360美債制</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs text-terminal-muted mb-1">擬下單平台 App (自動帶入幣別與預設手續費)</label>
+                        <select id="calc-account" onchange="applyAccountFeeDefaultToCalc()" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"></select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-terminal-muted mb-1">商品類型</label>
+                        <select id="calc-type" onchange="runThreeScenarioCalc()" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
+                            <option value="treasury">🇺🇸 國債 / 短債 (Treasury)</option>
+                            <option value="ipo">🚀 IPO 認購 / 新股配售</option>
+                            <option value="futures">📊 期貨 / 結構性票據</option>
+                            <option value="deposit">🏦 銀行高息定存</option>
+                        </select>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs text-terminal-muted mb-1">試算方案名稱</label>
+                        <input type="text" id="calc-title" value="美債 6 個月期試算" oninput="runThreeScenarioCalc()" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-terminal-muted mb-1">投入本金 / 認購金額 (<span id="calc-curr-label" class="font-mono text-blue-400">USD</span>)</label>
+                        <input type="number" id="calc-principal" value="50000" step="100" oninput="applyAccountFeeDefaultToCalc()" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono font-bold text-white focus:border-blue-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-xs text-terminal-muted">預估平台手續費 / 融資息</label>
+                            <span id="calc-fee-rule-hint" class="text-[10px] text-purple-400 font-mono">已套用平台預設</span>
+                        </div>
+                        <div class="flex gap-1.5">
+                            <input type="number" id="calc-fees" value="15" step="0.5" oninput="runThreeScenarioCalc()" class="flex-1 bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-amber-400 focus:border-blue-500 focus:outline-none">
+                            <span id="calc-fee-curr" class="px-2.5 py-2 rounded-xl bg-terminal-bg border border-terminal-border font-mono text-xs text-amber-400">USD</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-terminal-muted mb-1">預計開始日</label>
+                        <input type="date" id="calc-start" onchange="runThreeScenarioCalc()" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-white focus:border-blue-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-terminal-muted mb-1">預計到期日 <span id="calc-days-badge" class="ml-1 text-blue-400 font-mono">(182 天)</span></label>
+                        <input type="date" id="calc-end" onchange="runThreeScenarioCalc()" class="w-full bg-terminal-bg border border-terminal-border rounded-xl px-3 py-2 text-sm font-mono text-white focus:border-blue-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- 三組利率輸入 -->
+                <div class="bg-terminal-bg/80 border border-terminal-border rounded-2xl p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-white">📊 設定年化利率 / 預期回報率區間 (%)</span>
+                        <span class="text-[11px] text-terminal-muted">即時扣除手續費計算實收</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <div class="bg-terminal-card border border-rose-500/30 rounded-xl p-2.5">
+                            <label class="block text-[11px] text-rose-400 font-medium mb-1">最低保守 (%)</label>
+                            <input type="number" step="0.05" id="calc-rate-low" value="3.80" oninput="runThreeScenarioCalc()" class="w-full bg-terminal-bg border border-terminal-border rounded-lg px-2 py-1 text-sm sm:text-base font-mono font-bold text-rose-400 focus:outline-none">
+                        </div>
+                        <div class="bg-terminal-card border border-blue-500/40 rounded-xl p-2.5">
+                            <label class="block text-[11px] text-blue-400 font-medium mb-1">中價值基準 (%)</label>
+                            <input type="number" step="0.05" id="calc-rate-mid" value="4.35" oninput="runThreeScenarioCalc()" class="w-full bg-terminal-bg border border-terminal-border rounded-lg px-2 py-1 text-sm sm:text-base font-mono font-bold text-blue-400 focus:outline-none">
+                        </div>
+                        <div class="bg-terminal-card border border-emerald-500/30 rounded-xl p-2.5">
+                            <label class="block text-[11px] text-emerald-400 font-medium mb-1">最高樂觀 (%)</label>
+                            <input type="number" step="0.05" id="calc-rate-high" value="4.90" oninput="runThreeScenarioCalc()" class="w-full bg-terminal-bg border border-terminal-border rounded-lg px-2 py-1 text-sm sm:text-base font-mono font-bold text-emerald-400 focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 三情境即時結果 -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="rounded-xl bg-terminal-bg border border-rose-500/30 p-3">
+                        <div class="text-xs text-rose-400 font-semibold mb-1">保守情境 (最低)</div>
+                        <div class="text-[11px] text-terminal-muted">毛息：<span id="res-gross-low" class="font-mono text-terminal-text">$0</span></div>
+                        <div class="mt-2 pt-2 border-t border-terminal-border">
+                            <div class="text-[10px] text-terminal-muted">實收淨息 (淨年化 <span id="res-apy-low" class="font-mono">0%</span>)</div>
+                            <div id="res-net-low" class="text-base sm:text-lg font-bold font-mono text-rose-400 tabular-nums">+$0.00</div>
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl bg-blue-950/20 border border-blue-500/50 p-3 relative">
+                        <span class="absolute top-2 right-2 text-[10px] px-1.5 py-0.5 rounded bg-blue-600 text-white font-bold">基準</span>
+                        <div class="text-xs text-blue-400 font-semibold mb-1">中價值情境 (基準)</div>
+                        <div class="text-[11px] text-terminal-muted">毛息：<span id="res-gross-mid" class="font-mono text-terminal-text">$0</span></div>
+                        <div class="mt-2 pt-2 border-t border-terminal-border">
+                            <div class="text-[10px] text-terminal-muted">實收淨息 (淨年化 <span id="res-apy-mid" class="font-mono">0%</span>)</div>
+                            <div id="res-net-mid" class="text-base sm:text-lg font-bold font-mono text-blue-400 tabular-nums">+$0.00</div>
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl bg-terminal-bg border border-emerald-500/30 p-3">
+                        <div class="text-xs text-emerald-400 font-semibold mb-1">樂觀情境 (最高)</div>
+                        <div class="text-[11px] text-terminal-muted">毛息：<span id="res-gross-high" class="font-mono text-terminal-text">$0</span></div>
+                        <div class="mt-2 pt-2 border-t border-terminal-border">
+                            <div class="text-[10px] text-terminal-muted">實收淨息 (淨年化 <span id="res-apy-high" class="font-mono">0%</span>)</div>
+                            <div id="res-net-high" class="text-base sm:text-lg font-bold font-mono text-emerald-400 tabular-nums">+$0.00</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2.5 pt-1">
+                    <button type="button" onclick="saveCalcDraftToLocal()" class="flex-1 py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs sm:text-sm shadow-lg transition">
+                        💾 暫存至本機草稿 (附日期 · 零雲端流量)
+                    </button>
+                    <button type="button" onclick="promoteCurrentCalcToHolding()" class="py-2.5 px-4 rounded-xl bg-terminal-hover hover:bg-blue-600 border border-terminal-border text-white font-semibold text-xs sm:text-sm transition">
+                        直接轉為正式持倉 →
+                    </button>
+                </div>
+            </div>
+
+            <!-- 右側：本機試算草稿清單 -->
+            <div class="lg:col-span-5 bg-terminal-card border border-terminal-border rounded-2xl p-4 sm:p-5 flex flex-col">
+                <div class="flex items-center justify-between mb-3 pb-3 border-b border-terminal-border">
+                    <div>
+                        <h3 class="text-base font-bold text-white">🗂️ 本機試算暫存清單 (LocalStorage)</h3>
+                        <p class="text-xs text-terminal-muted mt-0.5">保留日期、歸屬平台與三情境淨息，不佔用 Google Cloud 額度</p>
+                    </div>
+                    <span id="draft-count-badge" class="text-xs font-mono px-2 py-1 rounded bg-terminal-bg border border-terminal-border text-amber-400">0 筆</span>
+                </div>
+                <div id="calc-drafts-list" class="space-y-3 overflow-y-auto max-h-[560px] pr-1"></div>
+            </div>
+        </div>
+    </main>
+
+    <div id="shared-mobile-nav"></div>
+
+    <script src="../js/app.js"></script>
+  <script src="../js/calculator.js"></script>
+</body>
+</html>
