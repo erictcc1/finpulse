@@ -150,19 +150,72 @@
             const h = window.db.holdings.find(item => item.id === id);
             if (!h) return;
             const acc = window.db.accounts.find(a => a.id === h.accountId);
+            const currency = acc ? acc.currency : 'USD';
             const totalDays = Math.max(1, Math.ceil((new Date(h.maturityDate) - new Date(h.startDate)) / (1000 * 60 * 60 * 24)));
             const couponDec = roundUpTo7Decimals(h.couponRate || 0) / 100;
             const estNetProfit = +((h.principal - h.actualCost) + (h.principal * couponDec * (totalDays / 365))).toFixed(2);
 
-            window.db.cashflows.push({
-                id: 'cf_mat_' + Date.now(), accountId: h.accountId, type: 'income', category: '債息/派息',
-                amount: Math.max(0, estNetProfit), fee: 0, feeCurrency: acc ? acc.currency : 'USD',
-                date: getRelativeDate(0), note: `[到期結算] ${h.name} 淨收益入帳`
-            });
+            openSettleConfirmModal(h, currency, estNetProfit);
+        }
 
-            window.db.holdings = window.db.holdings.filter(item => item.id !== id);
-            saveDatabase();
-            showToast(`已完成到期結算！淨賺 ${acc ? acc.currency : ''} ${estNetProfit} 已計入該平台現金流`);
+        function openSettleConfirmModal(h, currency, estNetProfit) {
+            const existing = document.getElementById('settle-confirm-modal');
+            if (existing) existing.remove();
+
+            const modal = document.createElement('div');
+            modal.id = 'settle-confirm-modal';
+            modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4';
+            modal.innerHTML = `
+                <div class="bg-[#131722] border border-slate-700/80 rounded-2xl max-w-md w-full p-5 shadow-2xl">
+                    <h3 class="text-base font-bold text-white mb-1">確認到期結算入帳</h3>
+                    <p class="text-xs text-slate-400 mb-4">${h.name}（${currency}）</p>
+                    <div class="bg-[#0b0e14] border border-slate-800 rounded-xl p-3 mb-4 text-xs flex justify-between items-center">
+                        <span class="text-slate-400">系統預估淨收益</span>
+                        <span class="font-mono font-semibold text-emerald-400">${currency} ${estNetProfit}</span>
+                    </div>
+                    <label class="block text-xs text-slate-300 mb-1.5">實際入帳金額（留空則使用預估值）</label>
+                    <input id="settle-actual-input" type="number" step="0.01" placeholder="${estNetProfit}"
+                        class="w-full bg-[#0b0e14] border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-emerald-500 mb-5" />
+                    <div class="flex justify-end gap-2.5">
+                        <button type="button" id="settle-cancel-btn" class="px-4 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition">取消</button>
+                        <button type="button" id="settle-confirm-btn" class="px-4 py-2 rounded-xl text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition">確認</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            const input = document.getElementById('settle-actual-input');
+            const closeModal = () => modal.remove();
+
+            document.getElementById('settle-cancel-btn').onclick = closeModal;
+            modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+            document.getElementById('settle-confirm-btn').onclick = () => {
+                const raw = input.value.trim();
+                const finalAmount = raw === '' ? estNetProfit : parseFloat(raw);
+                if (isNaN(finalAmount)) {
+                    showToast('請輸入有效的數字');
+                    return;
+                }
+                const rounded = +finalAmount.toFixed(2);
+                window.db.cashflows.push({
+                    id: 'cf_mat_' + Date.now(),
+                    accountId: h.accountId,
+                    type: rounded < 0 ? 'expense' : 'income',
+                    category: '債息/派息',
+                    amount: Math.abs(rounded),
+                    fee: 0,
+                    feeCurrency: currency,
+                    date: getRelativeDate(0),
+                    note: `[到期結算] ${h.name} 淨收益入帳`
+                });
+                window.db.holdings = window.db.holdings.filter(item => item.id !== h.id);
+                saveDatabase();
+                closeModal();
+                showToast(`已完成到期結算！${rounded < 0 ? '虧損' : '淨賺'} ${currency} ${Math.abs(rounded)} 已計入該平台現金流`);
+            };
+
+            setTimeout(() => input.focus(), 50);
         }
 
         function deleteHolding(id) {
